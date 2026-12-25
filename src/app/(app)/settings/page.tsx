@@ -80,6 +80,8 @@ function GitHubCard() {
             <p className="text-[12px] text-muted-foreground">
               {status.stale ? "Zugriff abgelaufen – bitte neu verbinden." : "Nicht verbunden."}
             </p>
+            {/* Full navigation, not client-side routing: this route redirects to GitHub. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/api/auth/github?returnTo=/settings">
               <Button size="sm" className="gap-1.5">
                 <Github className="size-3.5" />

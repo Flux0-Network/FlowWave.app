@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
-
-async function getToken(userId: string) {
-  const sb = createAdminClient();
-  const { data } = await sb.from("user_github_tokens").select("access_token").eq("user_id", userId).single();
-  return data?.access_token ?? null;
-}
+import { getGitHubToken } from "@/lib/github";
 
 export async function GET(
   _req: NextRequest,
@@ -15,7 +9,7 @@ export async function GET(
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const token = await getToken(session.user.id);
+  const token = await getGitHubToken(session.user.id);
   if (!token) return NextResponse.json({ error: "GitHub nicht verbunden" }, { status: 403 });
 
   const { owner, repo } = await params;
