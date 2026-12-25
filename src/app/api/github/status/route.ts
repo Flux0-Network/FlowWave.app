@@ -7,9 +7,29 @@ export async function GET() {
   if (!session?.user?.id) return NextResponse.json({ connected: false });
 
   const sb = createAdminClient();
-  const { data } = await sb.from("user_github_tokens").select("scope").eq("user_id", session.user.id).single();
+  const { data } = await sb
+    .from("user_github_tokens")
+    .select("access_token, scope, updated_at")
+    .eq("user_id", session.user.id)
+    .single();
+
   if (!data) return NextResponse.json({ connected: false });
-  return NextResponse.json({ connected: true });
+
+  const res = await fetch("https://api.github.com/user", {
+    headers: { Authorization: `Bearer ${data.access_token}`, Accept: "application/vnd.github+json" },
+  });
+
+  // A revoked or expired token still has a row, so treat it as disconnected.
+  if (!res.ok) return NextResponse.json({ connected: false, stale: true });
+
+  const user = await res.json();
+  return NextResponse.json({
+    connected: true,
+    login: user.login,
+    avatarUrl: user.avatar_url,
+    scope: data.scope ?? "",
+    connectedAt: data.updated_at ?? null,
+  });
 }
 
 export async function DELETE() {

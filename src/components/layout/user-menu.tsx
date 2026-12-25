@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogIn, LogOut, User, FolderOpen } from "lucide-react";
+import { LogIn, LogOut, User, FolderOpen, Settings } from "lucide-react";
 import Link from "next/link";
 
 export function UserMenu() {
@@ -52,6 +52,10 @@ export function UserMenu() {
         <DropdownMenuItem className="gap-2 cursor-pointer" render={<Link href="/marketplace" />}>
           <User className="size-4" />
           Marketplace
+        </DropdownMenuItem>
+        <DropdownMenuItem className="gap-2 cursor-pointer" render={<Link href="/settings" />}>
+          <Settings className="size-4" />
+          Einstellungen
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => signOut()} className="gap-2 cursor-pointer text-destructive">

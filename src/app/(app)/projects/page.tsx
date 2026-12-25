@@ -14,7 +14,14 @@ import {
   Trash2,
   AlertCircle,
   Code2,
+  Search,
+  Lock,
+  Globe,
+  GitBranch,
+  X,
+  Settings,
 } from "lucide-react";
+import { Github } from "@/components/icons/github";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -304,10 +311,165 @@ function BotCard({
   );
 }
 
-function NewBotDialog({ onAdd }: { onAdd: (name: string, clientId: string) => Promise<string | null> }) {
+type GHAccount = { login: string; avatar_url: string; type: "user" | "org" };
+type GHRepo = { id: number; name: string; full_name: string; private: boolean; default_branch: string };
+type GHBranch = { name: string };
+type RepoLink = { owner: string; repo: string; branch: string };
+
+function RepoPicker({ value, onChange }: { value: RepoLink | null; onChange: (v: RepoLink | null) => void }) {
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [accounts, setAccounts] = useState<GHAccount[]>([]);
+  const [account, setAccount] = useState<string>("");
+  const [repos, setRepos] = useState<GHRepo[]>([]);
+  const [branches, setBranches] = useState<GHBranch[]>([]);
+  const [search, setSearch] = useState("");
+  const [loadingRepos, setLoadingRepos] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/github/status")
+      .then((r) => r.json())
+      .then((d) => {
+        setConnected(d.connected);
+        if (!d.connected) return;
+        return fetch("/api/github/orgs")
+          .then((r) => r.json())
+          .then((list) => {
+            if (!Array.isArray(list)) return;
+            setAccounts(list);
+            setAccount(list[0]?.login ?? "");
+          });
+      })
+      .catch(() => setConnected(false));
+  }, []);
+
+  useEffect(() => {
+    if (!account || !expanded) return;
+    const type = accounts.find((a) => a.login === account)?.type ?? "user";
+    setLoadingRepos(true);
+    setRepos([]);
+    fetch(`/api/github/repos?owner=${account}&type=${type}`)
+      .then((r) => r.json())
+      .then((d) => { if (Array.isArray(d)) setRepos(d); })
+      .catch(() => {})
+      .finally(() => setLoadingRepos(false));
+  }, [account, expanded, accounts]);
+
+  const pickRepo = async (repo: GHRepo) => {
+    const owner = repo.full_name.split("/")[0];
+    onChange({ owner, repo: repo.name, branch: repo.default_branch });
+    setExpanded(false);
+    setBranches([]);
+    const res = await fetch(`/api/github/repos/${owner}/${repo.name}/branches`);
+    const data = await res.json();
+    if (Array.isArray(data)) setBranches(data);
+  };
+
+  if (connected === null) return null;
+
+  if (!connected) {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-[11px] text-muted-foreground">
+        <Github className="size-3.5 shrink-0" />
+        <span className="flex-1">Verbinde GitHub, um ein Repository zu verknüpfen.</span>
+        <Link href="/settings" className="flex items-center gap-1 font-medium text-foreground hover:underline">
+          <Settings className="size-3" />
+          Einstellungen
+        </Link>
+      </div>
+    );
+  }
+
+  if (value) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+          <Github className="size-3.5 shrink-0" />
+          <span className="flex-1 font-mono text-[12px] truncate">{value.owner}/{value.repo}</span>
+          <Button variant="ghost" size="icon" className="size-6" onClick={() => { onChange(null); setBranches([]); }}>
+            <X className="size-3.5" />
+          </Button>
+        </div>
+        {branches.length > 0 && (
+          <div className="flex items-center gap-2">
+            <GitBranch className="size-3.5 text-muted-foreground shrink-0" />
+            <select
+              value={value.branch}
+              onChange={(e) => onChange({ ...value, branch: e.target.value })}
+              className="flex-1 h-8 rounded-md border border-border bg-background px-2 text-[12px] font-mono"
+            >
+              {branches.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+            </select>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (!expanded) {
+    return (
+      <Button variant="outline" size="sm" className="w-full gap-1.5 justify-start" onClick={() => setExpanded(true)}>
+        <Github className="size-3.5" />
+        Repository verknüpfen
+      </Button>
+    );
+  }
+
+  const filtered = repos.filter((r) => r.name.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="rounded-lg border border-border overflow-hidden">
+      <div className="flex items-center gap-2 border-b border-border px-2 py-1.5">
+        <select
+          value={account}
+          onChange={(e) => setAccount(e.target.value)}
+          className="h-7 rounded-md border border-border bg-background px-1.5 text-[11px] max-w-[45%]"
+        >
+          {accounts.map((a) => <option key={a.login} value={a.login}>{a.login}</option>)}
+        </select>
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+          <Search className="size-3 text-muted-foreground shrink-0" />
+          <input
+            placeholder="Repo suchen…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full bg-transparent text-[11px] outline-none"
+          />
+        </div>
+        <Button variant="ghost" size="icon" className="size-6" onClick={() => setExpanded(false)}>
+          <X className="size-3.5" />
+        </Button>
+      </div>
+      <div className="max-h-44 overflow-y-auto">
+        {loadingRepos ? (
+          <div className="flex items-center justify-center py-6">
+            <RotateCcw className="size-4 text-muted-foreground animate-spin" />
+          </div>
+        ) : filtered.length === 0 ? (
+          <p className="py-6 text-center text-[11px] text-muted-foreground">Keine Repos gefunden.</p>
+        ) : (
+          filtered.map((r) => (
+            <button
+              key={r.id}
+              onClick={() => pickRepo(r)}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted/60 transition-colors"
+            >
+              {r.private ? <Lock className="size-3 text-muted-foreground shrink-0" /> : <Globe className="size-3 text-muted-foreground shrink-0" />}
+              <span className="flex-1 font-mono text-[11px] truncate">{r.name}</span>
+              <span className="text-[10px] text-muted-foreground shrink-0">{r.default_branch}</span>
+            </button>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NewBotDialog({ onAdd }: { onAdd: (name: string, clientId: string, repo: RepoLink | null) => Promise<string | null> }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [clientId, setClientId] = useState("");
+  const [repo, setRepo] = useState<RepoLink | null>(null);
   const [errors, setErrors] = useState<{ name?: string; api?: string }>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -317,7 +479,7 @@ function NewBotDialog({ onAdd }: { onAdd: (name: string, clientId: string) => Pr
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     setSubmitting(true);
-    const err = await onAdd(name.trim(), clientId.trim());
+    const err = await onAdd(name.trim(), clientId.trim(), repo);
     setSubmitting(false);
     if (err) {
       setErrors({ api: "Supabase nicht konfiguriert – bitte URL & Service Role Key in .env.local eintragen und SQL-Migration ausführen." });
@@ -325,6 +487,7 @@ function NewBotDialog({ onAdd }: { onAdd: (name: string, clientId: string) => Pr
     }
     setName("");
     setClientId("");
+    setRepo(null);
     setErrors({});
     setOpen(false);
   };
@@ -384,6 +547,14 @@ function NewBotDialog({ onAdd }: { onAdd: (name: string, clientId: string) => Pr
               onChange={(e) => setClientId(e.target.value)}
               className="font-mono text-[12px]"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-[12px] font-medium">
+              GitHub Repository
+              <span className="ml-1.5 text-muted-foreground font-normal">(optional)</span>
+            </Label>
+            <RepoPicker value={repo} onChange={setRepo} />
           </div>
         </div>
 
@@ -472,12 +643,18 @@ export default function ProjectsPage() {
     return () => clearInterval(interval);
   }, [setBotsLocal]);
 
-  const handleAdd = async (name: string, clientId: string): Promise<string | null> => {
+  const handleAdd = async (name: string, clientId: string, repo: RepoLink | null): Promise<string | null> => {
     try {
       const row = await apiFetch("/api/db/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, clientId }),
+        body: JSON.stringify({
+          name,
+          clientId,
+          githubOwner: repo?.owner,
+          githubRepo: repo?.repo,
+          githubBranch: repo?.branch,
+        }),
       });
       const bot: BotProject = {
         id: row.id,

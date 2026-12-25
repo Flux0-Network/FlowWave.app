@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { name, clientId = "" } = body;
+  const { name, clientId = "", githubOwner, githubRepo, githubBranch } = body;
   if (!name) return NextResponse.json({ error: "name required" }, { status: 400 });
 
   const sb = createAdminClient();
@@ -50,7 +50,16 @@ export async function POST(req: NextRequest) {
 
   const { data: project, error: projErr } = await sb
     .from("projects")
-    .insert({ id: projectId, user_id: session.user.id, name, client_id: clientId, status: "stopped" })
+    .insert({
+      id: projectId,
+      user_id: session.user.id,
+      name,
+      client_id: clientId,
+      status: "stopped",
+      github_owner: githubOwner || null,
+      github_repo: githubRepo || null,
+      github_branch: githubRepo ? githubBranch || "main" : null,
+    })
     .select()
     .single();
 
