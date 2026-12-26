@@ -62,7 +62,7 @@ function Panel({ tab, children }: { tab: string; children: React.ReactNode }) {
       </div>
 
       {/* Tall enough to read, but never taller than the pinned viewport allows. */}
-      <div className="h-[19rem] overflow-hidden lg:h-[clamp(17rem,calc(100vh_-_22rem),27rem)]">
+      <div className="h-[19rem] overflow-hidden lg:h-[clamp(17rem,calc(100vh_-_21rem),28rem)]">
         {children}
       </div>
     </div>
@@ -88,6 +88,8 @@ const FS: Record<string, Entry[]> = {
     { name: "config.py", meta: "340 B" },
     { name: "requirements.txt", meta: "84 B" },
     { name: "README.md", meta: "1,1 KB" },
+    { name: ".gitignore", meta: "42 B" },
+    { name: "utils.py", meta: "906 B" },
   ],
   cogs: [
     { name: "moderation.py", meta: "1,4 KB" },
@@ -109,7 +111,7 @@ function FilesMock() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className={head}>Projektdateien</h3>
-          <p className={sub}>7,9 KB · 10 Dateien · Änderungen wirken sich im Editor aus</p>
+          <p className={sub}>9,2 KB · 12 Dateien · Änderungen wirken sich im Editor aus</p>
         </div>
         <div className="hidden shrink-0 items-center gap-2 sm:flex">
           <span className={btn}><FolderPlus className="size-3" />Ordner</span>
@@ -170,6 +172,7 @@ const PKGS = [
   ["pillow", "10.3.0", true],
   ["humanize", "4.9.0", true],
   ["pytz", "2024.1", true],
+  ["aiosqlite", "0.20.0", true],
 ] as const;
 
 function PackagesMock() {
@@ -178,7 +181,7 @@ function PackagesMock() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className={head}>Pakete</h3>
-          <p className={sub}>7 Pakete · landet in requirements.txt</p>
+          <p className={sub}>8 Pakete · landet in requirements.txt</p>
         </div>
         <span className={cn(btnSolid, "hidden shrink-0 sm:flex")}>
           <Plus className="size-3" />Paket
@@ -218,7 +221,9 @@ const VARS = [
   ["DISCORD_TOKEN", "MTIzNDU2Nzg5.beispiel.kein-echter-token", true],
   ["DATABASE_URL", "postgresql://bot:geheim@db:5432/meinbot", true],
   ["OPENAI_API_KEY", "sk-beispiel-0000-kein-echter-key", true],
+  ["WEBHOOK_URL", "https://discord.com/api/webhooks/beispiel", true],
   ["GUILD_ID", "843221009887445012", false],
+  ["TIMEZONE", "Europe/Berlin", false],
   ["BOT_PREFIX", "!", false],
   ["LOG_LEVEL", "INFO", false],
 ] as const;
@@ -284,6 +289,9 @@ const TABLES: Record<string, { cols: string[]; rows: string[][] }> = {
       ["2", "Anna Schmidt", "member", "03.07.2025"],
       ["3", "Tom Fischer", "member", "10.07.2025"],
       ["4", "Lia Wagner", "member", "14.07.2025"],
+      ["5", "Ole Berger", "member", "19.07.2025"],
+      ["6", "Nora Klein", "mod", "22.07.2025"],
+      ["7", "Marek Novak", "member", "28.07.2025"],
     ],
   },
   guilds: {
@@ -301,6 +309,8 @@ const TABLES: Record<string, { cols: string[]; rows: string[][] }> = {
       ["2", "@anna", "9310", "18"],
       ["3", "@tim", "4466", "12"],
       ["4", "@lia", "1180", "6"],
+      ["5", "@nora", "870", "5"],
+      ["6", "@marek", "240", "2"],
     ],
   },
   warns: {
@@ -549,43 +559,47 @@ export function Showcase() {
       {/* Pinned showcase — pointer/large screens */}
       <section ref={trackRef} className="relative hidden lg:block" style={{ height: `${STEPS.length * 72}vh` }}>
         <div className="sticky top-16 flex h-[calc(100vh-4rem)] items-center">
-          <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,0.6fr)_minmax(0,1.4fr)] items-center gap-10 px-8">
-            <div>
-              <nav className="mb-9 flex flex-col items-start gap-0.5" aria-label="Funktionen">
-                {STEPS.map((s, i) => (
-                  <button
-                    key={s.tab}
-                    onClick={() => goTo(i)}
-                    aria-current={i === active}
-                    className={cn(
-                      "rounded py-1 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
-                      i === active ? "font-medium text-[var(--ink)]" : "text-[var(--ink-soft)]/60 hover:text-[var(--ink-soft)]"
-                    )}
-                  >
-                    {s.tab}
-                  </button>
-                ))}
-              </nav>
+          {/* Copy sits above the panel, not beside it, so the mockup can take
+              the full column width — the panel is the thing worth looking at. */}
+          <div className="mx-auto w-full max-w-6xl px-8">
+            <nav className="mb-7 flex flex-wrap items-center gap-x-7 gap-y-1" aria-label="Funktionen">
+              {STEPS.map((s, i) => (
+                <button
+                  key={s.tab}
+                  onClick={() => goTo(i)}
+                  aria-current={i === active}
+                  className={cn(
+                    "rounded py-1 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
+                    i === active ? "font-medium text-[var(--ink)]" : "text-[var(--ink-soft)]/60 hover:text-[var(--ink-soft)]"
+                  )}
+                >
+                  {s.tab}
+                </button>
+              ))}
+            </nav>
 
-              {/* Every step shares one grid cell, so the block sizes to the
-                  tallest and each can cross-fade in place instead of jumping. */}
-              <div className="grid">
-                {STEPS.map((s, i) => (
-                  <div
-                    key={s.tab}
-                    data-sc-copy={i}
-                    aria-hidden={i !== active}
-                    inert={i !== active}
-                    className={cn(STEP_BASE, i === active ? STEP_IN : STEP_OUT)}
-                  >
-                    <h3 className="landing-h2 max-w-[16ch]">{s.title}</h3>
-                    <p className="landing-lede mt-4">{s.body}</p>
-                  </div>
-                ))}
-              </div>
+            {/* Every step shares one grid cell, so the block sizes to the
+                tallest and each can cross-fade in place instead of jumping. */}
+            <div className="grid">
+              {STEPS.map((s, i) => (
+                <div
+                  key={s.tab}
+                  data-sc-copy={i}
+                  aria-hidden={i !== active}
+                  inert={i !== active}
+                  className={cn(
+                    STEP_BASE,
+                    "grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] items-end gap-10",
+                    i === active ? STEP_IN : STEP_OUT
+                  )}
+                >
+                  <h3 className="landing-h2 max-w-[18ch]">{s.title}</h3>
+                  <p className="landing-lede max-w-none pb-1">{s.body}</p>
+                </div>
+              ))}
             </div>
 
-            <div className="grid">
+            <div className="mt-8 grid">
               {STEPS.map((s, i) => (
                 <div
                   key={s.tab}
