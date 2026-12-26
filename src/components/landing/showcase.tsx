@@ -1,231 +1,284 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, Eye, EyeOff, FileCode, FolderOpen } from "lucide-react";
+import {
+  Activity, ChevronRight, Code2, Database, Download, Eye, EyeOff, FileCode,
+  FolderOpen, FolderPlus, HardDrive, KeyRound, Package, Plus, Settings,
+  Terminal, Upload,
+} from "lucide-react";
 import { Github } from "@/components/icons/github";
 import { cn } from "@/lib/utils";
 
-// ── Shared panel chrome ───────────────────────────────────────────────────────
+// The mockups mirror the real dashboard: same chrome, same tabs, same tokens
+// (bg-card, border-border, the 11/12px type scale), so what the landing page
+// shows is what you get after signing in.
+const DASH_TABS = [
+  { key: "Übersicht", icon: Activity },
+  { key: "Dateien", icon: HardDrive },
+  { key: "Pakete", icon: Package },
+  { key: "Environment", icon: KeyRound },
+  { key: "Datenbank", icon: Database },
+  { key: "Logs", icon: Terminal },
+  { key: "GitHub", icon: Github },
+  { key: "Einstellungen", icon: Settings },
+];
+
 function Panel({ tab, children }: { tab: string; children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--editor-rule)] bg-[var(--editor)] shadow-[0_30px_70px_-28px_rgba(0,0,0,0.45)]">
-      <div className="flex items-center gap-2.5 border-b border-[var(--editor-rule)] px-5 py-3.5">
-        <span className="size-2 rounded-full bg-emerald-400" />
-        <span className="text-[13px] font-medium text-zinc-200">MeinBot</span>
-        <span className="text-zinc-700">/</span>
-        <span className="text-[13px] text-zinc-400">{tab}</span>
+    <div className="overflow-hidden rounded-xl border border-border bg-background shadow-[0_30px_70px_-28px_rgba(0,0,0,0.45)]">
+      {/* Breadcrumb row — mirrors the project header */}
+      <div className="flex items-center justify-between gap-4 border-b border-border/70 bg-card/30 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="hidden text-[11px] text-muted-foreground sm:inline">Projekte</span>
+          <ChevronRight className="hidden size-3.5 shrink-0 text-border sm:block" />
+          <span className="size-2 shrink-0 rounded-full bg-emerald-400" />
+          <span className="truncate text-sm font-semibold text-foreground">MeinBot</span>
+          <span className="shrink-0 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
+            läuft
+          </span>
+        </div>
+        <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-[11px] font-medium text-background">
+          <Code2 className="size-3" />
+          <span className="hidden sm:inline">Code Editor</span>
+        </span>
       </div>
+
+      {/* Tab bar — the real one, with the step's tab active */}
+      <div className="flex items-center gap-0.5 overflow-hidden border-b border-border/70 bg-card/30 px-3">
+        {DASH_TABS.map(({ key, icon: Icon }) => (
+          <span
+            key={key}
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-[11.5px] font-medium whitespace-nowrap",
+              key === tab
+                ? "border-foreground text-foreground"
+                : "border-transparent text-muted-foreground"
+            )}
+          >
+            <Icon className="size-3.5" />
+            {key}
+          </span>
+        ))}
+      </div>
+
       {/* Tall enough to read, but never taller than the pinned viewport allows. */}
-      <div className="h-[22rem] overflow-hidden lg:h-[clamp(20rem,calc(100vh_-_19rem),34rem)]">
+      <div className="h-[19rem] overflow-hidden lg:h-[clamp(17rem,calc(100vh_-_22rem),27rem)]">
         {children}
       </div>
     </div>
   );
 }
 
-const row = "flex items-center gap-3 border-b border-[var(--editor-rule)] px-5 py-3 text-[13px]";
-const hit = "cursor-pointer transition-colors hover:bg-white/[0.04]";
+const pane = "h-full overflow-y-auto px-5 py-5";
+const head = "text-sm font-semibold text-foreground";
+const sub = "mt-0.5 text-[11px] text-muted-foreground";
+const btn =
+  "flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[11px] text-foreground";
+const btnSolid =
+  "flex items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1.5 text-[11px] font-medium text-background";
+const hit = "cursor-pointer transition-colors hover:bg-accent";
 
-// ── Dateien — the tree switches the open file ─────────────────────────────────
-const FILES: Record<string, React.ReactNode> = {
-  "bot.py": (
-    <>
-      <span className="code-kw">import</span>{" "}<span className="code-mod">discord</span>{"\n"}
-      <span className="code-kw">from</span>{" "}<span className="code-mod">discord.ext</span>{" "}<span className="code-kw">import</span>{" "}<span className="code-mod">commands</span>{"\n"}
-      <span className="code-kw">import</span>{" "}<span className="code-mod">os</span>{"\n\n"}
-      {"intents = discord.Intents."}<span className="code-fn">default</span>{"()\n"}
-      {"intents.message_content = "}<span className="code-kw">True</span>{"\n\n"}
-      {"bot = commands."}<span className="code-fn">Bot</span>{"(command_prefix="}<span className="code-str">{"'!'"}</span>{", intents=intents)\n\n"}
-      <span className="code-dec">{"@bot.event"}</span>{"\n"}
-      <span className="code-kw">{"async def "}</span><span className="code-fn">on_ready</span>{"():\n"}
-      {"    "}<span className="code-kw">print</span>{"(f"}<span className="code-str">{"'Eingeloggt als {bot.user}'"}</span>{")\n\n"}
-      {"bot."}<span className="code-fn">load_extension</span>{"("}<span className="code-str">{"'cogs.moderation'"}</span>{")\n"}
-      {"bot."}<span className="code-fn">run</span>{"(os.environ["}<span className="code-str">{"'DISCORD_TOKEN'"}</span>{"])"}
-    </>
-  ),
-  "moderation.py": (
-    <>
-      <span className="code-kw">import</span>{" "}<span className="code-mod">discord</span>{"\n"}
-      <span className="code-kw">from</span>{" "}<span className="code-mod">discord.ext</span>{" "}<span className="code-kw">import</span>{" "}<span className="code-mod">commands</span>{"\n\n"}
-      <span className="code-kw">class</span>{" "}<span className="code-cls">Moderation</span>{"(commands.Cog):\n"}
-      {"    "}<span className="code-kw">def</span>{" "}<span className="code-fn">__init__</span>{"(self, bot):\n"}
-      {"        self.bot = bot\n\n"}
-      {"    "}<span className="code-dec">{"@commands.command()"}</span>{"\n"}
-      {"    "}<span className="code-dec">{"@commands.has_permissions(kick_members=True)"}</span>{"\n"}
-      {"    "}<span className="code-kw">async def</span>{" "}<span className="code-fn">kick</span>{"(self, ctx, member: discord.Member, *, grund="}<span className="code-kw">None</span>{"):\n"}
-      {"        "}<span className="code-kw">await</span>{" member."}<span className="code-fn">kick</span>{"(reason=grund)\n"}
-      {"        "}<span className="code-kw">await</span>{" ctx."}<span className="code-fn">send</span>{"(f"}<span className="code-str">{"'{member} wurde gekickt.'"}</span>{")\n\n"}
-      <span className="code-kw">async def</span>{" "}<span className="code-fn">setup</span>{"(bot):\n"}
-      {"    "}<span className="code-kw">await</span>{" bot."}<span className="code-fn">add_cog</span>{"("}<span className="code-cls">Moderation</span>{"(bot))"}
-    </>
-  ),
-  "events.py": (
-    <>
-      <span className="code-kw">import</span>{" "}<span className="code-mod">discord</span>{"\n"}
-      <span className="code-kw">from</span>{" "}<span className="code-mod">discord.ext</span>{" "}<span className="code-kw">import</span>{" "}<span className="code-mod">commands</span>{"\n\n"}
-      <span className="code-kw">class</span>{" "}<span className="code-cls">Events</span>{"(commands.Cog):\n"}
-      {"    "}<span className="code-kw">def</span>{" "}<span className="code-fn">__init__</span>{"(self, bot):\n"}
-      {"        self.bot = bot\n\n"}
-      {"    "}<span className="code-dec">{"@commands.Cog.listener()"}</span>{"\n"}
-      {"    "}<span className="code-kw">async def</span>{" "}<span className="code-fn">on_member_join</span>{"(self, member):\n"}
-      {"        kanal = member.guild."}<span className="code-fn">system_channel</span>{"\n"}
-      {"        "}<span className="code-kw">if</span>{" kanal "}<span className="code-kw">is not</span>{" "}<span className="code-kw">None</span>{":\n"}
-      {"            "}<span className="code-kw">await</span>{" kanal."}<span className="code-fn">send</span>{"(f"}<span className="code-str">{"'Willkommen, {member.mention}!'"}</span>{")"}
-    </>
-  ),
-  "requirements.txt": (
-    <span className="text-zinc-400">
-      {"discord.py==2.4.0\naiohttp==3.9.5\npython-dotenv==1.0.1\nasyncpg==0.29.0"}
-    </span>
-  ),
+// ── Dateien ───────────────────────────────────────────────────────────────────
+type Entry = { folder?: boolean; name: string; meta: string };
+const FS: Record<string, Entry[]> = {
+  "": [
+    { folder: true, name: "cogs", meta: "4 Dateien" },
+    { folder: true, name: "data", meta: "2 Dateien" },
+    { name: "bot.py", meta: "612 B" },
+    { name: "config.py", meta: "340 B" },
+    { name: "requirements.txt", meta: "84 B" },
+    { name: "README.md", meta: "1,1 KB" },
+  ],
+  cogs: [
+    { name: "moderation.py", meta: "1,4 KB" },
+    { name: "events.py", meta: "538 B" },
+    { name: "levels.py", meta: "2,1 KB" },
+    { name: "tickets.py", meta: "1,8 KB" },
+  ],
+  data: [
+    { name: "config.json", meta: "212 B" },
+    { name: "messages.json", meta: "1,6 KB" },
+  ],
 };
 
-const tree = [
-  { name: "my-bot", folder: true, depth: 0 },
-  { name: "bot.py", folder: false, depth: 1 },
-  { name: "cogs", folder: true, depth: 1 },
-  { name: "moderation.py", folder: false, depth: 2 },
-  { name: "events.py", folder: false, depth: 2 },
-  { name: "requirements.txt", folder: false, depth: 1 },
-] as const;
-
 function FilesMock() {
-  const [open, setOpen] = useState("bot.py");
+  const [path, setPath] = useState("");
+  const entries = FS[path];
   return (
-    <div className="flex h-full">
-      <div className="hidden w-52 shrink-0 overflow-y-auto border-r border-[var(--editor-rule)] py-2 sm:block">
-        {tree.map((e) =>
-          e.folder ? (
-            <div
-              key={e.name}
-              className="flex items-center gap-1.5 py-1.5 text-[12.5px] text-zinc-500 select-none"
-              style={{ paddingLeft: `${12 + e.depth * 12}px` }}
-            >
-              <ChevronDown className="size-3.5 shrink-0" />
-              <FolderOpen className="size-4 shrink-0 text-amber-400/60" />
-              <span className="mono truncate leading-none">{e.name}</span>
-            </div>
-          ) : (
-            <button
-              key={e.name}
-              onClick={() => setOpen(e.name)}
-              aria-current={open === e.name}
-              className={cn(
-                "flex w-full items-center gap-1.5 py-1.5 text-left text-[12.5px]",
-                hit,
-                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400",
-                open === e.name ? "bg-white/[0.08] text-zinc-100" : "text-zinc-500"
-              )}
-              style={{ paddingLeft: `${12 + e.depth * 12}px` }}
-            >
-              <span className="w-3.5 shrink-0" />
-              <FileCode className="size-4 shrink-0 text-sky-400/60" />
-              <span className="mono truncate leading-none">{e.name}</span>
-            </button>
-          )
+    <div className={pane}>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className={head}>Projektdateien</h3>
+          <p className={sub}>7,9 KB · 10 Dateien · Änderungen wirken sich im Editor aus</p>
+        </div>
+        <div className="hidden shrink-0 items-center gap-2 sm:flex">
+          <span className={btn}><FolderPlus className="size-3" />Ordner</span>
+          <span className={btn}><Plus className="size-3" />Datei</span>
+        </div>
+      </div>
+
+      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-blue-400" style={{ width: "14%" }} />
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-1 text-[11px]">
+        <button
+          onClick={() => setPath("")}
+          className={cn(!path ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+        >
+          Dateien
+        </button>
+        {path && (
+          <span className="flex items-center gap-1">
+            <ChevronRight className="size-3 text-muted-foreground/50" />
+            <span className="font-medium text-foreground">{path}</span>
+          </span>
         )}
       </div>
-      <pre className="code-pun flex-1 overflow-auto p-5 text-[12.5px] leading-[1.85]">
-        <code>{FILES[open]}</code>
-      </pre>
+
+      <div className="mt-3 overflow-hidden rounded-lg border border-border">
+        {entries.map((e, i) => (
+          <button
+            key={e.name}
+            onClick={() => e.folder && setPath(e.name)}
+            disabled={!e.folder}
+            className={cn(
+              "flex w-full items-center gap-2.5 px-3 py-2.5 text-left",
+              i > 0 && "border-t border-border/60",
+              e.folder && hit
+            )}
+          >
+            {e.folder
+              ? <FolderOpen className="size-4 shrink-0 text-yellow-400" />
+              : <FileCode className="size-4 shrink-0 text-blue-400" />}
+            <span className="flex-1 truncate text-[12px] text-foreground">{e.name}</span>
+            <span className="shrink-0 text-[11px] text-muted-foreground">{e.meta}</span>
+            {e.folder && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 
 // ── Pakete ────────────────────────────────────────────────────────────────────
+const PKGS = [
+  ["discord.py", "2.4.0", true],
+  ["aiohttp", "3.9.5", true],
+  ["python-dotenv", "1.0.1", true],
+  ["asyncpg", "0.29.0", false],
+  ["pillow", "10.3.0", true],
+  ["humanize", "4.9.0", true],
+  ["pytz", "2024.1", true],
+] as const;
+
 function PackagesMock() {
-  const pkgs = [
-    ["discord.py", "2.4.0", "installiert"],
-    ["aiohttp", "3.9.5", "installiert"],
-    ["python-dotenv", "1.0.1", "installiert"],
-    ["asyncpg", "0.29.0", "wird installiert"],
-    ["pillow", "10.3.0", "installiert"],
-    ["humanize", "4.9.0", "installiert"],
-  ];
   return (
-    <div className="h-full overflow-y-auto">
-      <div className={cn(row, "text-zinc-600")}>
-        <span className="flex-1">Paket</span>
-        <span className="w-24">Version</span>
-        <span className="w-32 text-right">Status</span>
+    <div className={pane}>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className={head}>Pakete</h3>
+          <p className={sub}>7 Pakete · landet in requirements.txt</p>
+        </div>
+        <span className={cn(btnSolid, "hidden shrink-0 sm:flex")}>
+          <Plus className="size-3" />Paket
+        </span>
       </div>
-      {pkgs.map(([name, ver, status]) => (
-        <div key={name} className={row}>
-          <span className="mono flex-1 text-zinc-300">{name}</span>
-          <span className="mono w-24 text-zinc-500">{ver}</span>
-          <span className={cn("w-32 text-right text-[12px]", status === "installiert" ? "text-emerald-400/80" : "text-amber-400/80")}>
-            {status}
-          </span>
-        </div>
-      ))}
-      <div className="px-5 py-5">
-        <div className="mono rounded-lg border border-dashed border-[var(--editor-rule)] px-4 py-3 text-[12.5px] text-zinc-600">
-          Paket suchen und Version wählen …
-        </div>
-        <p className="mt-3 text-[12px] text-zinc-600">Landet automatisch in der requirements.txt.</p>
+
+      <div className="mt-4 flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2.5">
+        <Package className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="text-[12px] text-muted-foreground">Paket suchen und Version wählen …</span>
+      </div>
+
+      <div className="mt-3 overflow-hidden rounded-lg border border-border">
+        {PKGS.map(([name, ver, done], i) => (
+          <div
+            key={name}
+            className={cn("flex items-center gap-3 px-3 py-2.5", i > 0 && "border-t border-border/60")}
+          >
+            <span className="flex-1 truncate font-mono text-[12px] text-foreground">{name}</span>
+            <span className="font-mono text-[11px] text-muted-foreground">{ver}</span>
+            <span
+              className={cn(
+                "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium",
+                done ? "bg-emerald-400/10 text-emerald-400" : "bg-yellow-400/10 text-yellow-400"
+              )}
+            >
+              {done ? "installiert" : "installiert …"}
+            </span>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-// ── Secrets — the eye reveals the value ───────────────────────────────────────
-const SECRETS = [
+// ── Environment ───────────────────────────────────────────────────────────────
+const VARS = [
   ["DISCORD_TOKEN", "MTIzNDU2Nzg5.beispiel.kein-echter-token", true],
-  ["DATABASE_URL", "postgresql://bot:geheim@db.flowwave.app:5432/meinbot", true],
+  ["DATABASE_URL", "postgresql://bot:geheim@db:5432/meinbot", true],
   ["OPENAI_API_KEY", "sk-beispiel-0000-kein-echter-key", true],
+  ["GUILD_ID", "843221009887445012", false],
+  ["BOT_PREFIX", "!", false],
   ["LOG_LEVEL", "INFO", false],
 ] as const;
 
-function SecretsMock() {
+function EnvMock() {
   const [shown, setShown] = useState<string[]>([]);
-  const toggle = (k: string) =>
-    setShown((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
-
   return (
-    <div className="h-full overflow-y-auto">
-      {SECRETS.map(([key, value, secret]) => {
-        const visible = !secret || shown.includes(key);
-        return (
-          <button
-            key={key}
-            onClick={() => secret && toggle(key)}
-            disabled={!secret}
-            aria-pressed={secret ? visible : undefined}
-            aria-label={secret ? `${key} ${visible ? "verbergen" : "aufdecken"}` : key}
-            className={cn(
-              row,
-              "w-full text-left",
-              secret && hit,
-              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400"
-            )}
-          >
-            <span className="mono w-56 shrink-0 text-zinc-300">{key}</span>
-            <span className="mono flex-1 truncate text-zinc-500">
-              {visible ? value : "••••••••••••••••••••••••"}
-            </span>
-            {secret &&
-              (visible
-                ? <Eye className="size-4 shrink-0 text-zinc-400" />
-                : <EyeOff className="size-4 shrink-0 text-zinc-600" />)}
-          </button>
-        );
-      })}
-      <div className="px-5 py-5">
-        <p className="text-[13px] text-zinc-500">
-          Werte liegen pro Projekt und tauchen nirgends im Code auf.
-        </p>
-        <p className="mono mt-3 text-[12.5px] text-zinc-600">
-          os.environ[<span className="code-str">{"'DISCORD_TOKEN'"}</span>]
-        </p>
+    <div className={pane}>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className={head}>Environment</h3>
+          <p className={sub}>Liegt pro Projekt und taucht nicht im Code auf</p>
+        </div>
+        <span className={cn(btnSolid, "hidden shrink-0 sm:flex")}>
+          <Plus className="size-3" />Variable
+        </span>
       </div>
+
+      <div className="mt-4 overflow-hidden rounded-lg border border-border">
+        {VARS.map(([key, value, secret], i) => {
+          const visible = !secret || shown.includes(key);
+          return (
+            <button
+              key={key}
+              onClick={() =>
+                secret && setShown((s) => (s.includes(key) ? s.filter((x) => x !== key) : [...s, key]))
+              }
+              disabled={!secret}
+              aria-pressed={secret ? visible : undefined}
+              aria-label={secret ? `${key} ${visible ? "verbergen" : "aufdecken"}` : key}
+              className={cn(
+                "flex w-full items-center gap-3 px-3 py-2.5 text-left",
+                i > 0 && "border-t border-border/60",
+                secret && hit
+              )}
+            >
+              <span className="w-44 shrink-0 truncate font-mono text-[12px] text-foreground">{key}</span>
+              <span className="flex-1 truncate font-mono text-[11px] text-muted-foreground">
+                {visible ? value : "••••••••••••••••"}
+              </span>
+              {secret &&
+                (visible
+                  ? <Eye className="size-3.5 shrink-0 text-foreground" />
+                  : <EyeOff className="size-3.5 shrink-0 text-muted-foreground" />)}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="mt-3 font-mono text-[11px] text-muted-foreground">
+        os.environ[&quot;DISCORD_TOKEN&quot;]
+      </p>
     </div>
   );
 }
 
-// ── Datenbank — the sidebar switches the table ────────────────────────────────
+// ── Datenbank ─────────────────────────────────────────────────────────────────
 const TABLES: Record<string, { cols: string[]; rows: string[][] }> = {
   users: {
-    cols: ["id", "name", "role", "created"],
+    cols: ["id", "name", "rolle", "seit"],
     rows: [
       ["1", "Max Mustermann", "admin", "01.07.2025"],
       ["2", "Anna Schmidt", "member", "03.07.2025"],
@@ -234,84 +287,103 @@ const TABLES: Record<string, { cols: string[]; rows: string[][] }> = {
     ],
   },
   guilds: {
-    cols: ["id", "name", "prefix", "members"],
+    cols: ["id", "name", "prefix", "member"],
     rows: [
       ["1", "Pixel Café", "!", "584"],
       ["2", "Devtalk", "?", "1203"],
       ["3", "Nachtschicht", "!", "97"],
     ],
   },
-  commands: {
-    cols: ["id", "befehl", "aufrufe", "zuletzt"],
+  levels: {
+    cols: ["id", "user", "xp", "level"],
     rows: [
-      ["1", "ping", "1842", "12:06"],
-      ["2", "level", "913", "12:11"],
-      ["3", "kick", "27", "gestern"],
-      ["4", "help", "466", "12:15"],
+      ["1", "@bezzo", "14820", "23"],
+      ["2", "@anna", "9310", "18"],
+      ["3", "@tim", "4466", "12"],
+      ["4", "@lia", "1180", "6"],
     ],
   },
-  logs: {
-    cols: ["id", "typ", "nachricht", "zeit"],
+  warns: {
+    cols: ["id", "user", "grund", "am"],
     rows: [
-      ["1", "join", "@lia ist beigetreten", "12:09"],
-      ["2", "warn", "rate limit", "12:11"],
-      ["3", "cmd", "!help von @ole", "12:15"],
+      ["1", "@spam", "Werbung", "12:12"],
+      ["2", "@ole", "Ton", "gestern"],
     ],
   },
 };
 
 function DatabaseMock() {
-  const [table, setTable] = useState("users");
-  const t = TABLES[table];
+  const [name, setName] = useState("users");
+  const t = TABLES[name];
   return (
     <div className="flex h-full">
-      <div className="hidden w-44 shrink-0 border-r border-[var(--editor-rule)] py-2 sm:block">
-        {Object.keys(TABLES).map((name) => (
+      <div className="hidden w-40 shrink-0 overflow-y-auto border-r border-border py-3 sm:block">
+        <p className="px-4 pb-2 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+          Tabellen
+        </p>
+        {Object.keys(TABLES).map((n) => (
           <button
-            key={name}
-            onClick={() => setTable(name)}
-            aria-current={table === name}
+            key={n}
+            onClick={() => setName(n)}
+            aria-current={n === name}
             className={cn(
-              "mono block w-full px-5 py-2 text-left text-[12.5px]",
+              "block w-full px-4 py-1.5 text-left font-mono text-[12px]",
               hit,
-              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400",
-              table === name ? "bg-white/[0.08] text-zinc-100" : "text-zinc-500"
+              n === name ? "bg-accent font-medium text-foreground" : "text-muted-foreground"
             )}
           >
-            {name}
+            {n}
           </button>
         ))}
       </div>
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className="flex gap-4 border-b border-[var(--editor-rule)] px-5 py-3 text-[12px] text-zinc-600">
-          {t.cols.map((c, i) => (
-            <span key={c} className={cn("mono", i === 0 ? "w-8" : i === 1 ? "flex-1" : "w-24")}>{c}</span>
-          ))}
+
+      <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className={cn(head, "font-mono")}>{name}</h3>
+            <p className={sub}>{t.rows.length} Zeilen · {t.cols.length} Spalten</p>
+          </div>
+          <span className={cn(btn, "hidden shrink-0 sm:flex")}>
+            <Plus className="size-3" />Zeile
+          </span>
         </div>
-        {t.rows.map((r) => (
-          <div key={r[0]} className="mono flex gap-4 border-b border-[var(--editor-rule)] px-5 py-3 text-[12.5px] text-zinc-400">
-            {r.map((cell, i) => (
+
+        <div className="mt-4 overflow-hidden rounded-lg border border-border">
+          <div className="flex gap-3 border-b border-border bg-card/50 px-3 py-2">
+            {t.cols.map((c, i) => (
               <span
-                key={i}
+                key={c}
                 className={cn(
-                  "truncate",
-                  i === 0 ? "w-8 text-zinc-600" : i === 1 ? "flex-1 text-zinc-300" : "w-24 text-zinc-500"
+                  "font-mono text-[10px] tracking-wider text-muted-foreground uppercase",
+                  i === 0 ? "w-7" : i === 1 ? "flex-1" : "w-20"
                 )}
               >
-                {cell}
+                {c}
               </span>
             ))}
           </div>
-        ))}
-        <div className="mono px-5 py-4 text-[12.5px] text-zinc-600">
-          <span className="code-kw">select</span> * <span className="code-kw">from</span> {table}
+          {t.rows.map((r) => (
+            <div key={r[0]} className="flex gap-3 border-b border-border/60 px-3 py-2.5 last:border-0">
+              {r.map((cell, i) => (
+                <span
+                  key={i}
+                  className={cn(
+                    "truncate font-mono text-[12px]",
+                    i === 0 ? "w-7 text-muted-foreground" : i === 1 ? "flex-1 text-foreground" : "w-20 text-muted-foreground"
+                  )}
+                >
+                  {cell}
+                </span>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
     </div>
   );
 }
 
-// ── Logs — long enough to scroll ──────────────────────────────────────────────
+// ── Logs ──────────────────────────────────────────────────────────────────────
 const LOG_LINES = [
   ["12:04:11", "ready", "eingeloggt als MeinBot#4821", "emerald"],
   ["12:04:11", "sync", "14 slash-commands synchronisiert", "zinc"],
@@ -328,7 +400,6 @@ const LOG_LINES = [
   ["12:17:04", "db", "42 Zeilen in users", "zinc"],
   ["12:19:11", "cmd", "/stats von @tim in #allgemein", "sky"],
   ["12:21:45", "join", "neues Mitglied: @nora", "zinc"],
-  ["12:22:08", "cmd", "!ping von @marek in #allgemein", "sky"],
   ["12:24:33", "warn", "discord gateway resume", "amber"],
   ["12:24:35", "ready", "verbindung wiederhergestellt", "emerald"],
   ["12:26:19", "cmd", "/level von @nora in #level-ups", "sky"],
@@ -336,25 +407,37 @@ const LOG_LINES = [
   ["12:31:02", "cmd", "!help von @lia in #support", "sky"],
   ["12:33:27", "leave", "@spam hat den Server verlassen", "zinc"],
   ["12:35:14", "cmd", "/rank von @tim in #level-ups", "sky"],
-  ["12:36:40", "cog", "cogs.events neu geladen", "zinc"],
 ] as const;
 
 const tone: Record<string, string> = {
-  emerald: "text-emerald-400", sky: "text-sky-400", amber: "text-amber-400", zinc: "text-zinc-500",
+  emerald: "text-emerald-400",
+  sky: "text-blue-400",
+  amber: "text-yellow-400",
+  zinc: "text-muted-foreground",
 };
 
 function LogsMock() {
   return (
-    <div className="mono h-full overflow-y-auto p-5 text-[12.5px] leading-[2]">
-      {LOG_LINES.map((l, i) => (
-        <p key={i} className="text-zinc-600">
-          [{l[0]}] <span className={tone[l[3]]}>{l[1]}</span> — <span className="text-zinc-400">{l[2]}</span>
-        </p>
-      ))}
-      <p className="mt-2 flex items-center gap-2 text-zinc-700">
-        <span className="size-1.5 rounded-full bg-emerald-400" />
-        läuft
-      </p>
+    <div className="flex h-full flex-col px-5 py-5">
+      <div className="flex shrink-0 items-center justify-between gap-4">
+        <div>
+          <h3 className={head}>Logs</h3>
+          <p className={sub}>Live · letzte 200 Zeilen</p>
+        </div>
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400">
+          <span className="size-1.5 rounded-full bg-emerald-400" />
+          läuft
+        </span>
+      </div>
+
+      <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-card/40 p-3 font-mono text-[11.5px] leading-[1.9]">
+        {LOG_LINES.map((l, i) => (
+          <p key={i} className="text-muted-foreground/70">
+            {l[0]} <span className={tone[l[3]]}>{l[1]}</span>{" "}
+            <span className="text-foreground/80">{l[2]}</span>
+          </p>
+        ))}
+      </div>
     </div>
   );
 }
@@ -362,38 +445,42 @@ function LogsMock() {
 // ── GitHub ────────────────────────────────────────────────────────────────────
 function GithubMock() {
   return (
-    <div className="h-full overflow-y-auto p-5">
-      <div className="flex items-center gap-3 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.07] px-4 py-3.5">
-        <Github className="size-4 text-emerald-400" />
-        <span className="mono text-[13px] text-emerald-400">whoisbezofx/vreo</span>
-        <span className="mono text-[12px] text-zinc-600">main</span>
+    <div className={pane}>
+      <h3 className={head}>GitHub</h3>
+      <p className={sub}>Repository verknüpft</p>
+
+      <div className="mt-4 flex items-center gap-2.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.07] px-3 py-2.5">
+        <Github className="size-4 shrink-0 text-emerald-400" />
+        <span className="flex-1 truncate font-mono text-[12px] text-emerald-400">whoisbezofx/vreo</span>
+        <span className="shrink-0 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+          main
+        </span>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-lg border border-[var(--editor-rule)]">
-        <div className="flex items-center justify-between gap-4 px-4 py-4">
-          <div>
-            <p className="text-[13px] text-zinc-300">Aus dem Repo holen</p>
-            <p className="mt-0.5 text-[12px] text-zinc-600">Ersetzt die Projektdateien durch den Branch-Stand.</p>
+      <div className="mt-4 overflow-hidden rounded-lg border border-border">
+        <div className="flex items-center justify-between gap-4 px-3 py-3">
+          <div className="min-w-0">
+            <p className="text-[12px] text-foreground">Aus dem Repo holen</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Ersetzt die Projektdateien durch den Branch-Stand.
+            </p>
           </div>
-          <span className="shrink-0 rounded-md border border-[var(--editor-rule)] px-3.5 py-2 text-[12px] text-zinc-300">
-            Importieren
-          </span>
+          <span className={cn(btn, "shrink-0")}><Download className="size-3" />Importieren</span>
         </div>
-        <div className="flex items-center justify-between gap-4 border-t border-[var(--editor-rule)] px-4 py-4">
-          <div>
-            <p className="text-[13px] text-zinc-300">Ins Repo übertragen</p>
-            <p className="mt-0.5 text-[12px] text-zinc-600">Commitet, was du im Editor geändert hast.</p>
+        <div className="flex items-center justify-between gap-4 border-t border-border/60 px-3 py-3">
+          <div className="min-w-0">
+            <p className="text-[12px] text-foreground">Ins Repo übertragen</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Commitet, was du im Editor geändert hast.
+            </p>
           </div>
-          <span className="shrink-0 rounded-md bg-zinc-100 px-3.5 py-2 text-[12px] font-medium text-zinc-900">
-            Übertragen
-          </span>
+          <span className={cn(btnSolid, "shrink-0")}><Upload className="size-3" />Übertragen</span>
         </div>
       </div>
 
-      <div className="mono mt-4 space-y-2 text-[12px] text-zinc-600">
-        <p>vor 2 Min — 3 Dateien übertragen, Commit <span className="text-zinc-400">a3f9b21</span></p>
-        <p>gestern — 42 Dateien aus <span className="text-zinc-400">main</span> importiert</p>
-        <p>vor 3 Tagen — Repository verknüpft</p>
+      <div className="mt-4 space-y-1.5 text-[11px] text-muted-foreground">
+        <p>vor 2 Min — 3 Dateien übertragen, Commit <span className="font-mono text-foreground/80">a3f9b21</span></p>
+        <p>gestern — 42 Dateien aus <span className="font-mono text-foreground/80">main</span> importiert</p>
       </div>
     </div>
   );
@@ -401,11 +488,11 @@ function GithubMock() {
 
 // ── Steps ─────────────────────────────────────────────────────────────────────
 const STEPS = [
-  { tab: "Dateien", title: "Schreib den Code im Browser.", body: "Mehrere Dateien, Syntax-Highlighting, Ordner anlegen und umbenennen. Klick dich links durch den Baum.", mock: <FilesMock /> },
+  { tab: "Dateien", title: "Schreib den Code im Browser.", body: "Mehrere Dateien, Ordner anlegen und umbenennen, alles direkt im Projekt. Klick dich durch die Ordner.", mock: <FilesMock /> },
   { tab: "Pakete", title: "Pakete mit fester Version.", body: "Such das Paket, wähl die Version. FlowWave schreibt die requirements.txt und installiert beim nächsten Deploy.", mock: <PackagesMock /> },
-  { tab: "Secrets", title: "Token bleiben aus dem Code raus.", body: "Bot-Token und API-Keys liegen pro Projekt und sind verborgen. Klick eine Zeile an, um den Wert aufzudecken.", mock: <SecretsMock /> },
-  { tab: "Datenbank", title: "Eigene Tabellen, ohne Extra-Hoster.", body: "Tabellen anlegen, Zeilen durchsuchen und filtern — oder direkt per SQL abfragen. Wechsel links die Tabelle.", mock: <DatabaseMock /> },
-  { tab: "Logs", title: "Sieh zu, während er läuft.", body: "Jede Ausgabe live mitlesen, scrollbar wie im Dashboard. Stop, Restart und Deploy liegen gleich daneben.", mock: <LogsMock /> },
+  { tab: "Environment", title: "Token bleiben aus dem Code raus.", body: "Bot-Token und API-Keys liegen pro Projekt und sind verborgen. Klick eine Zeile an, um den Wert aufzudecken.", mock: <EnvMock /> },
+  { tab: "Datenbank", title: "Eigene Tabellen, ohne Extra-Hoster.", body: "Tabellen anlegen, Zeilen durchsuchen und bearbeiten. Wechsel links die Tabelle.", mock: <DatabaseMock /> },
+  { tab: "Logs", title: "Sieh zu, während er läuft.", body: "Jede Ausgabe live mitlesen. Stop, Restart und Deploy liegen gleich daneben.", mock: <LogsMock /> },
   { tab: "GitHub", title: "Dein Repo bleibt die Quelle.", body: "Dateien aus dem Branch importieren und Änderungen aus dem Editor als Commit zurückschreiben.", mock: <GithubMock /> },
 ];
 
@@ -462,7 +549,7 @@ export function Showcase() {
       {/* Pinned showcase — pointer/large screens */}
       <section ref={trackRef} className="relative hidden lg:block" style={{ height: `${STEPS.length * 72}vh` }}>
         <div className="sticky top-16 flex h-[calc(100vh-4rem)] items-center">
-          <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,0.66fr)_minmax(0,1.34fr)] items-center gap-10 px-8">
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,0.6fr)_minmax(0,1.4fr)] items-center gap-10 px-8">
             <div>
               <nav className="mb-9 flex flex-col items-start gap-0.5" aria-label="Funktionen">
                 {STEPS.map((s, i) => (
