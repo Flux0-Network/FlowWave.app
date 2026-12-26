@@ -10,7 +10,7 @@ import {
   X, Eye, EyeOff,
   KeyRound, Plus, Copy, Check, Package, PackagePlus, ExternalLink,
   HardDrive, FolderPlus, FolderOpen, FileText,
-  GitBranch, Lock, Globe, Unlink, Link2,
+  GitBranch, Lock, Globe, Unlink, Link2, Download, Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -390,6 +390,9 @@ function GitHubTab({ bot, onUpdate }: { bot: BotProject; onUpdate: (b: BotProjec
   const [saving, setSaving] = useState(false);
   const [loadingRepos, setLoadingRepos] = useState(false);
   const [loadingBranches, setLoadingBranches] = useState(false);
+  const [syncing, setSyncing] = useState<"import" | "push" | null>(null);
+  const [commitMsg, setCommitMsg] = useState("");
+  const [syncResult, setSyncResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const linkedRepo = bot.githubOwner && bot.githubRepo
     ? `${bot.githubOwner}/${bot.githubRepo}`
@@ -458,6 +461,43 @@ function GitHubTab({ bot, onUpdate }: { bot: BotProject; onUpdate: (b: BotProjec
     });
     if (res.ok) onUpdate({ ...bot, githubOwner: undefined, githubRepo: undefined, githubBranch: undefined });
     setSaving(false);
+  };
+
+  const runImport = async () => {
+    if (!confirm("Die Dateien im Projekt werden durch den Stand aus dem Repo ersetzt. Fortfahren?")) return;
+    setSyncing("import");
+    setSyncResult(null);
+    try {
+      const res = await fetch(`/api/db/projects/${bot.id}/github/import`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Import fehlgeschlagen");
+      const notes = [`${data.imported} Dateien importiert`];
+      if (data.skipped?.length) notes.push(`${data.skipped.length} übersprungen (binär oder zu groß)`);
+      if (data.truncated) notes.push("Repo zu groß, nicht alles übernommen");
+      setSyncResult({ ok: true, text: notes.join(" · ") });
+    } catch (err) {
+      setSyncResult({ ok: false, text: err instanceof Error ? err.message : "Import fehlgeschlagen" });
+    }
+    setSyncing(null);
+  };
+
+  const runPush = async () => {
+    setSyncing("push");
+    setSyncResult(null);
+    try {
+      const res = await fetch(`/api/db/projects/${bot.id}/github/push`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: commitMsg }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Übertragen fehlgeschlagen");
+      setSyncResult({ ok: true, text: `${data.pushed} Dateien übertragen · Commit ${String(data.commit).slice(0, 7)}` });
+      setCommitMsg("");
+    } catch (err) {
+      setSyncResult({ ok: false, text: err instanceof Error ? err.message : "Übertragen fehlgeschlagen" });
+    }
+    setSyncing(null);
   };
 
   const disconnect = async () => {
@@ -544,6 +584,65 @@ function GitHubTab({ bot, onUpdate }: { bot: BotProject; onUpdate: (b: BotProjec
           >
             Entfernen
           </button>
+        </div>
+      )}
+
+      {/* Import / push */}
+      {linkedRepo && (
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="px-5 py-3 border-b border-border/60">
+            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Dateien abgleichen</p>
+          </div>
+
+          <div className="p-4 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium">Aus dem Repo holen</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Ersetzt die Projektdateien durch den Stand von {bot.githubBranch ?? "main"}.
+                </p>
+              </div>
+              <Button size="sm" variant="outline" className="gap-1.5 shrink-0" onClick={runImport} disabled={syncing !== null}>
+                {syncing === "import" ? <RefreshCw className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+                Importieren
+              </Button>
+            </div>
+
+            <div className="border-t border-border/60 pt-4 space-y-2">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium">Ins Repo übertragen</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    Commitet die Projektdateien. Gelöschte Dateien bleiben im Repo bestehen.
+                  </p>
+                </div>
+                <Button size="sm" className="gap-1.5 shrink-0" onClick={runPush} disabled={syncing !== null}>
+                  {syncing === "push" ? <RefreshCw className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+                  Übertragen
+                </Button>
+              </div>
+              <Input
+                placeholder="Commit-Nachricht (optional)"
+                value={commitMsg}
+                onChange={(e) => setCommitMsg(e.target.value)}
+                className="text-[12px] h-8"
+              />
+            </div>
+
+            {syncResult && (
+              <div
+                className={cn(
+                  "flex items-start gap-2 rounded-lg px-3 py-2 text-[11px]",
+                  syncResult.ok
+                    ? "bg-emerald-500/10 text-emerald-400"
+                    : "bg-destructive/10 text-destructive"
+                )}
+              >
+                {syncResult.ok ? <CheckCircle2 className="size-3.5 shrink-0 mt-px" /> : <AlertCircle className="size-3.5 shrink-0 mt-px" />}
+                <span>{syncResult.text}</span>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
