@@ -24,10 +24,25 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const title = "FlowWave — Discord-Bots hosten ohne eigenen Server";
+const description =
+  "Editor, Pakete, Secrets, Datenbank und Logs in einer Oberfläche. Schreib den Bot, FlowWave lässt ihn laufen — kein VPS, kein SSH.";
+
 export const metadata: Metadata = {
-  title: "FlowWave — Visual Pycord Builder",
-  description:
-    "Klick dir Discord-Bots zusammen. Components V2 Visual Builder und Pycord Cog Generator mit Live-Preview und Code-Export.",
+  // Needed so the opengraph-image file convention emits an absolute URL;
+  // Discord and friends reject relative ones.
+  metadataBase: new URL("https://flowwave.app"),
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    url: "/",
+    siteName: "FlowWave",
+    locale: "de_DE",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export default function RootLayout({
