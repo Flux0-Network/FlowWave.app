@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronDown, FileCode, FolderOpen } from "lucide-react";
 import { LandingAuthButton } from "@/components/layout/landing-auth-button";
 import { Showcase } from "@/components/landing/showcase";
+import { Builds, Comparison, Faq } from "@/components/landing/sections";
 import { cn } from "@/lib/utils";
 
 // ── Header ────────────────────────────────────────────────────────────────────
@@ -19,6 +20,9 @@ function Header() {
           </a>
           <a href="#ablauf" className="hidden text-[13.5px] text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] sm:block">
             Ablauf
+          </a>
+          <a href="#faq" className="hidden text-[13.5px] text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] sm:block">
+            Fragen
           </a>
         </nav>
         <LandingAuthButton />
@@ -152,6 +156,9 @@ export default function Home() {
           <Showcase />
         </div>
 
+        <Builds />
+        <Comparison />
+
         {/* The one real sequence on the page */}
         <section id="ablauf" className="border-t border-[var(--rule)]">
           <div className="mx-auto max-w-5xl px-5 py-20 sm:px-8 lg:py-28">
@@ -166,6 +173,8 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        <Faq />
 
         {/* Close */}
         <section className="border-t border-[var(--rule)] bg-[var(--sunk)]">

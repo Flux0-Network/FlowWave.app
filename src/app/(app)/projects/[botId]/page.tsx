@@ -49,6 +49,8 @@ async function dbDelete(path: string) {
 
 // ── File storage helpers ──────────────────────────────────────────────────────
 const MAX_STORAGE_BYTES = 25 * 1024 * 1024;
+// Shown as a gauge in the project header. Not enforced anywhere yet.
+const MAX_FILES_PER_PROJECT = 300;
 function formatBytes(n: number) {
   if (n === 0) return "0 B";
   if (n < 1024) return `${n} B`;
@@ -119,7 +121,7 @@ function UsageSection({ botId }: { botId: string }) {
 
   const rows = [
     { label: "Speicher",        value: formatBytes(metrics.storageBytes), limit: "25 MB",  pct: metrics.storageBytes / MAX_STORAGE_BYTES },
-    { label: "Dateien",         value: String(metrics.storageFiles),      limit: "100",    pct: metrics.storageFiles / 100 },
+    { label: "Dateien",         value: String(metrics.storageFiles),      limit: String(MAX_FILES_PER_PROJECT), pct: metrics.storageFiles / MAX_FILES_PER_PROJECT },
     { label: "Pakete",          value: String(metrics.packages),          limit: "20",     pct: metrics.packages / 20 },
     { label: "Env Variables",   value: String(metrics.envVars),           limit: "50",     pct: metrics.envVars / 50 },
   ];
