@@ -163,3 +163,68 @@
 .hero-glow {
   background: radial-gradient(ellipse 70% 40% at 50% -5%, oklch(0.545 0.24 264 / 0.14), transparent 70%);
 }
+
+/* ── Landing page ─────────────────────────────────────────────────────────────
+   A light surface inside the otherwise dark app. Scoped so the dashboard,
+   which stays dark, is untouched. One dark object sits on this page: the
+   editor panel, which is the product's own chrome. */
+.landing {
+  --paper: #ffffff;
+  --sunk: #f4f4f5;
+  --ink: #000000;
+  --ink-soft: #5a5a63;
+  --rule: #e4e4e7;
+  --editor: #14161a;
+  --editor-rule: #26292f;
+  --blurple: #5865f2;
+
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+}
+
+.landing code,
+.landing .mono {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Display type: heavy, tight, set close. The headline is the page's voice. */
+.landing-display {
+  font-size: clamp(2.3rem, 4.4vw, 3.6rem);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.042em;
+  text-wrap: balance;
+}
+
+.landing-h2 {
+  font-size: clamp(1.7rem, 3.4vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.032em;
+}
+
+.landing-lede {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  max-width: 46ch;
+}
+
+/* The one motion beat: the deploy status settles once, on load. */
+@keyframes landing-settle {
+  0%, 55% { opacity: 0; transform: translateY(0.25rem); }
+  100%    { opacity: 1; transform: none; }
+}
+@keyframes landing-fade-out {
+  0%, 45% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+.landing-settle { animation: landing-settle 2.1s ease-out both; }
+.landing-pending { animation: landing-fade-out 2.1s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-settle { animation: none; opacity: 1; transform: none; }
+  .landing-pending { animation: none; opacity: 0; }
+}
