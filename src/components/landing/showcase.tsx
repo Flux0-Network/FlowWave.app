@@ -255,6 +255,16 @@ const STEPS = [
   { tab: "GitHub", title: "Dein Repo bleibt die Quelle.", body: "Dateien aus dem Branch importieren und Änderungen aus dem Editor als Commit zurückschreiben.", mock: <GithubMock /> },
 ];
 
+// Steps are stacked in one grid cell and cross-faded, so the switch reads as a
+// transition rather than a cut. The outgoing step clears before the incoming one
+// arrives — overlapping them at equal speed double-exposes the headline.
+const STEP_BASE =
+  "[grid-area:1/1] transition-[opacity,transform] " +
+  "motion-reduce:transition-none motion-reduce:transform-none motion-reduce:delay-0";
+const STEP_IN = "opacity-100 translate-y-0 scale-100 duration-500 delay-200 ease-out";
+const STEP_OUT =
+  "pointer-events-none opacity-0 translate-y-6 scale-[0.985] duration-200 ease-in";
+
 // ── Showcase ──────────────────────────────────────────────────────────────────
 export function Showcase() {
   const [active, setActive] = useState(0);
@@ -293,8 +303,6 @@ export function Showcase() {
     window.scrollTo({ top: y, behavior: "smooth" });
   }, []);
 
-  const step = STEPS[Math.min(active, STEPS.length - 1)];
-
   return (
     <>
       {/* Pinned showcase — pointer/large screens */}
@@ -317,10 +325,35 @@ export function Showcase() {
                   </button>
                 ))}
               </nav>
-              <h3 className="landing-h2 max-w-[16ch]">{step.title}</h3>
-              <p className="landing-lede mt-4">{step.body}</p>
+              {/* Every step shares one grid cell, so the block sizes to the
+                  tallest and each can cross-fade in place instead of jumping. */}
+              <div className="grid">
+                {STEPS.map((s, i) => (
+                  <div
+                    key={s.tab}
+                    data-sc-copy={i}
+                    aria-hidden={i !== active}
+                    className={cn(STEP_BASE, i === active ? STEP_IN : STEP_OUT)}
+                  >
+                    <h3 className="landing-h2 max-w-[16ch]">{s.title}</h3>
+                    <p className="landing-lede mt-4">{s.body}</p>
+                  </div>
+                ))}
+              </div>
             </div>
-            <Panel tab={step.tab}>{step.mock}</Panel>
+
+            <div className="grid">
+              {STEPS.map((s, i) => (
+                <div
+                  key={s.tab}
+                  data-sc-panel={i}
+                  aria-hidden={i !== active}
+                  className={cn(STEP_BASE, i === active ? STEP_IN : STEP_OUT)}
+                >
+                  <Panel tab={s.tab}>{s.mock}</Panel>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
