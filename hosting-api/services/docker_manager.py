@@ -7,10 +7,29 @@ _client = docker.from_env()
 
 _TEMPLATE = Path(__file__).parent.parent / "bot_template"
 
+# Caps for the running bot. mem_limit and nano_cpus bound what it may consume;
+# memswap_limit set equal to mem_limit denies swap, so 128m really is 128m.
+# pids_limit is what keeps a fork bomb in user code from exhausting the host's
+# process table and taking every other bot on the machine down with it.
 _LIMITS = {
     "mem_limit": "128m",
+    "memswap_limit": "128m",
     "nano_cpus": 500_000_000,
+    "pids_limit": 256,
 }
+
+# The build installs the bot's requirements, and pip runs setup.py from each
+# package it installs — user-controlled code that executes on the host before
+# any of the limits above exist. Without these it runs unbounded.
+_BUILD_LIMITS = {
+    "memory": 512 * 1024 * 1024,
+    "memswap": 512 * 1024 * 1024,
+    "cpushares": 512,
+}
+
+# A build that never finishes (a package waiting on input, a wedged download)
+# would otherwise hold the request open indefinitely.
+_BUILD_TIMEOUT = 600
 
 
 def deploy_bot(bot_id: str, code: str, token: str) -> str:
@@ -25,6 +44,8 @@ def deploy_bot(bot_id: str, code: str, token: str) -> str:
             tag=f"cogsforge-bot:{bot_id}",
             rm=True,
             forcerm=True,
+            container_limits=_BUILD_LIMITS,
+            timeout=_BUILD_TIMEOUT,
         )
 
         _remove_container(bot_id)
